@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Trello Weekly Summary Dashboard</title>
+  <!-- Google Fonts Outfit & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-background">
+    <div class="glowing-orb orb-1"></div>
+    <div class="glowing-orb orb-2"></div>
+  </div>
+
+  <main class="app-container">
+    <header class="app-header">
+      <div class="logo-area">
+        <span class="icon">📊</span>
+        <h1>Trello Weekly Summary</h1>
+      </div>
+      <p class="subtitle">Aggregate and summarize board activities by members inside a beautifully formatted dashboard</p>
+    </header>
+
+    <section class="control-panel glass-card">
+      <form id="summary-form">
+        <div class="form-grid">
+          <!-- Multi Board Selector -->
+          <div class="form-group board-select-group">
+            <label>Trello Boards</label>
+            <div class="custom-select" id="board-select-container">
+              <div class="select-trigger" id="board-select-trigger">
+                <span class="trigger-text">Select boards...</span>
+                <span class="arrow">▼</span>
+              </div>
+              <div class="dropdown-menu" id="board-dropdown-menu">
+                <div class="dropdown-header">
+                  <input type="text" id="board-search" placeholder="Search boards..." autocomplete="off">
+                </div>
+                <div class="select-options-actions">
+                  <button type="button" class="btn-text" id="btn-select-all">Select All</button>
+                  <button type="button" class="btn-text" id="btn-clear-all">Clear All</button>
+                </div>
+                <div class="select-options" id="board-options">
+                  <!-- Boards loaded here -->
+                  <div class="loading-spinner-inline">Loading boards...</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Date Range Selection -->
+          <div class="form-group">
+            <label for="start-date">Start Date</label>
+            <input type="date" id="start-date" required>
+          </div>
+
+          <div class="form-group">
+            <label for="end-date">End Date</label>
+            <input type="date" id="end-date" required>
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary" id="btn-generate">
+            <span class="btn-text">Generate Report</span>
+            <div class="btn-loader hidden"></div>
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Error/Alert Display -->
+    <div id="error-alert" class="alert alert-error hidden"></div>
+
+    <!-- Results Panel -->
+    <section class="results-panel hidden" id="results-panel">
+      <div class="results-header">
+        <div class="results-meta">
+          <h2>Summary Report</h2>
+          <span class="date-badge" id="report-range-badge">2026-07-22 to 2026-07-28</span>
+        </div>
+        <button type="button" class="btn btn-secondary" id="btn-export-md">
+          <span>Export Markdown</span>
+        </button>
+      </div>
+
+      <div class="boards-summary-list" id="boards-summary-list">
+        <!-- Rendered results by board -> by member -->
+      </div>
+    </section>
+
+    <!-- Skeleton Loader -->
+    <section class="skeleton-panel hidden" id="skeleton-panel">
+      <div class="skeleton-header">
+        <div class="skeleton-line title"></div>
+        <div class="skeleton-line button"></div>
+      </div>
+      <div class="skeleton-cards">
+        <div class="skeleton-card"></div>
+        <div class="skeleton-card"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

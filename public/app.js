@@ -19,6 +19,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const boardsSummaryList = document.getElementById('boards-summary-list');
   const btnExportMd = document.getElementById('btn-export-md');
 
+
   // State Variables
   let boardsList = [];
   let selectedBoardIds = new Set();
@@ -351,11 +352,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
         member.cards.forEach(card => {
           const cardItem = document.createElement('li');
-          cardItem.className = 'card-item';
+          cardItem.className = 'card-item expandable';
 
           const cardName = document.createElement('div');
           cardName.className = 'card-name-text';
-          cardName.textContent = card.name;
+          cardName.innerHTML = `<span>${card.name}</span> <span class="expand-chevron">▼</span>`;
 
           const cardCompletion = document.createElement('div');
           cardCompletion.className = 'card-completion';
@@ -369,6 +370,73 @@ document.addEventListener('DOMContentLoaded', () => {
 
           cardItem.appendChild(cardName);
           cardItem.appendChild(cardCompletion);
+
+          // Summary Drawer Element
+          const drawer = document.createElement('div');
+          drawer.className = 'card-summary-drawer';
+          
+          const drawerContent = document.createElement('div');
+          drawerContent.className = 'card-summary-content';
+          
+          // Pre-populate if already cached/generated
+          if (card.summary) {
+            const formattedSummary = card.summary.replace(/\n/g, '<br>');
+            drawerContent.innerHTML = `<p>${formattedSummary}</p>`;
+          } else {
+            drawerContent.innerHTML = '';
+          }
+          
+          drawer.appendChild(drawerContent);
+          cardItem.appendChild(drawer);
+
+          // Click handler: toggle accordion state and fetch summary on-demand if empty
+          cardItem.addEventListener('click', async (e) => {
+            // Ignore click inside the drawer content itself
+            if (e.target.closest('.card-summary-drawer')) return;
+            
+            const isExpanding = !cardItem.classList.contains('expanded');
+            cardItem.classList.toggle('expanded');
+
+            if (isExpanding && !card.summary) {
+              // Render loading spinner & helper text
+              drawerContent.innerHTML = `
+                <div class="summary-loader">
+                  <div class="summary-spinner"></div>
+                  <span>AI is generating the summary...</span>
+                </div>
+              `;
+
+              try {
+                const response = await fetch('/api/card/summary', {
+                  method: 'POST',
+                  headers: {
+                    'Content-Type': 'application/json'
+                  },
+                  body: JSON.stringify({
+                    cardId: card.id,
+                    name: card.name,
+                    desc: card.desc
+                  })
+                });
+
+                if (!response.ok) {
+                  throw new Error('Failed to generate summary.');
+                }
+
+                const resData = await response.json();
+                card.summary = resData.summary || 'No summary returned.';
+                
+                // Cache locally and display summary text
+                const formattedSummary = card.summary.replace(/\n/g, '<br>');
+                drawerContent.innerHTML = `<p>${formattedSummary}</p>`;
+              } catch (err) {
+                console.error(err);
+                drawerContent.innerHTML = `<span style="color: var(--error-color)">[AI Summary Generation Failed] Click to try again.</span>`;
+                cardItem.classList.remove('expanded');
+              }
+            }
+          });
+
           cardsList.appendChild(cardItem);
         });
 
@@ -409,14 +477,22 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!member.cards || member.cards.length === 0) return;
         
         markdown += `### Member: ${member.memberName}\n\n`;
-        markdown += `| Card Name | Completion Date |\n`;
-        markdown += `| :--- | :--- |\n`;
+        markdown += `| Card Name | Completion Date | Summary |\n`;
+        markdown += `| :--- | :--- | :--- |\n`;
 
         member.cards.forEach(card => {
           const formattedCompletion = card.completionDate.split('T')[0];
           // Escape markdown table character
           const escapedName = card.name.replace(/\|/g, '\\|');
-          markdown += `| ${escapedName} | ${formattedCompletion} |\n`;
+          
+          // Format summary for markdown table cell (replace newlines with <br> and escape pipes)
+          const escapedSummary = (card.summary || '')
+            .replace(/\|/g, '\\|')
+            .replace(/\n/g, '<br>');
+            
+          const detailsSummary = `<details><summary>View Summary</summary><br>${escapedSummary}</details>`;
+          
+          markdown += `| ${escapedName} | ${formattedCompletion} | ${detailsSummary} |\n`;
         });
         
         markdown += `\n`;
@@ -445,6 +521,8 @@ document.addEventListener('DOMContentLoaded', () => {
       document.body.removeChild(link);
     }
   });
+
+
 
   // Start initialization
   fetchBoards();

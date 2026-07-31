@@ -610,12 +610,77 @@ input[type="date"]:focus {
   border-color: rgba(255, 255, 255, 0.08);
 }
 
+.card-item.expandable {
+  cursor: pointer;
+}
+
 .card-name-text {
   font-size: 0.9rem;
   font-weight: 500;
   color: var(--text-main);
   margin-bottom: 6px;
   word-break: break-word;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.expand-chevron {
+  font-size: 0.65rem;
+  color: var(--text-muted);
+  transition: transform 0.3s ease;
+  user-select: none;
+}
+
+.card-item.expanded .expand-chevron {
+  transform: rotate(180deg);
+  color: var(--primary-color);
+}
+
+.card-summary-drawer {
+  max-height: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: max-height 0.35s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.25s ease-out, margin 0.35s ease;
+}
+
+.card-item.expanded .card-summary-drawer {
+  max-height: 250px;
+  opacity: 1;
+  margin-top: 10px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.08);
+  padding-top: 10px;
+}
+
+.card-summary-content {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.card-summary-content p {
+  margin: 0;
+  white-space: normal;
+}
+
+/* Spinner inside accordion */
+.summary-loader {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  padding: 5px 0;
+}
+
+.summary-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.1);
+  border-radius: 50%;
+  border-top-color: var(--primary-color);
+  animation: spin 0.8s linear infinite;
 }
 
 .card-completion {

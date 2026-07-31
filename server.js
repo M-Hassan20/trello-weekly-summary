@@ -18,7 +18,11 @@ const {
   fetchWithRetry,
   getDoneListId,
   getDoneActions,
-  resolveAssignees
+  resolveAssignees,
+  generateSummaryWithGemini,
+  summaryCache,
+  saveCache,
+  loadCache
 } = require('./trello_weekly_summary.js');
 
 const app = express();
@@ -111,7 +115,7 @@ app.post('/api/summary', async (req, res) => {
       }
       
       const doneActions = await getDoneActions(boardId, doneListId, start, end);
-      const resolvedCards = await resolveAssignees(boardId, doneActions);
+      const resolvedCards = await resolveAssignees(boardId, doneActions, false);
       
       // Sort cards by completion date ascending
       resolvedCards.sort((a, b) => new Date(a.completionDate) - new Date(b.completionDate));
@@ -126,8 +130,12 @@ app.post('/api/summary', async (req, res) => {
             memberGrouping[memberName] = [];
           }
           memberGrouping[memberName].push({
+            id: card.id,
             name: card.name,
-            completionDate: card.completionDate
+            completionDate: card.completionDate,
+            assignees: card.assignees,
+            desc: card.desc || '',
+            summary: card.summary || ''
           });
         }
       }
@@ -160,6 +168,49 @@ app.post('/api/summary', async (req, res) => {
     
   } catch (err) {
     console.error('Error generating summary:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+/**
+ * POST /api/card/summary
+ * Generates/Retrieves a concise summary for a single Trello card on-demand.
+ * Accepts: { cardId, name, desc }
+ */
+app.post('/api/card/summary', async (req, res) => {
+  const { cardId, name, desc } = req.body;
+  if (!cardId) {
+    return res.status(400).json({ error: 'cardId is required.' });
+  }
+
+  try {
+    // Check if cached summary exists and is valid
+    loadCache();
+    const cached = summaryCache[cardId];
+    if (cached && !cached.startsWith('[AI Summary Generation Failed]')) {
+      return res.json({ summary: cached });
+    }
+
+    // Fetch card attachments from Trello
+    const attachmentsUrl = `https://api.trello.com/1/cards/${cardId}/attachments?key=${apiKey}&token=${token}`;
+    const attachmentsRes = await fetchWithRetry(attachmentsUrl);
+    let attachments = [];
+    if (attachmentsRes.ok) {
+      attachments = await attachmentsRes.json();
+    }
+
+    // Generate summary using Gemini (4-5 lines max prompt-enforced)
+    const summary = await generateSummaryWithGemini(name || 'Card', desc || '', attachments);
+
+    // Save to cache ONLY if successful
+    if (!summary.startsWith('[AI Summary Generation Failed]')) {
+      summaryCache[cardId] = summary;
+      saveCache();
+    }
+
+    res.json({ summary });
+  } catch (err) {
+    console.error('Error generating card summary on demand:', err);
     res.status(500).json({ error: err.message });
   }
 });

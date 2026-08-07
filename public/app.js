@@ -490,7 +490,7 @@ document.addEventListener('DOMContentLoaded', () => {
             .replace(/\|/g, '\\|')
             .replace(/\n/g, '<br>');
             
-          const detailsSummary = `<details><summary>View Summary</summary><br>${escapedSummary}</details>`;
+          const detailsSummary = `<details><summary>View Summary</summary><br><div style="max-height: 120px; overflow-y: auto;">${escapedSummary}</div></details>`;
           
           markdown += `| ${escapedName} | ${formattedCompletion} | ${detailsSummary} |\n`;
         });

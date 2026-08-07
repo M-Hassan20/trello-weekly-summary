@@ -657,6 +657,8 @@ input[type="date"]:focus {
   font-size: 0.8rem;
   color: var(--text-muted);
   line-height: 1.5;
+  max-height: 220px;
+  overflow-y: auto;
 }
 
 .card-summary-content p {

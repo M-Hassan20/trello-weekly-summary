@@ -313,7 +313,7 @@ Card Description: ${cardDesc || 'No description provided.'}`
   parts[0].text += `\n\nInstructions:
 1. Focus strictly on "what was completed" in this task based on the card details and the contents of the attachments.
 2. Be highly insightful, extremely concise, and direct, avoiding any fluff or generic descriptions.
-3. The summary must be short and MUST NOT exceed 4-5 lines (or a paragraph of roughly that length).
+3. The summary must be short and MUST NOT exceed 2-3 lines at max (do not exceed this limit).
 4. Do not include any greeting, introduction, or markdown header. Start directly with the summary.`;
 
   try {
@@ -448,7 +448,7 @@ async function resolveAssignees(boardId, doneActions, generateAI = true) {
       console.log(`Generating AI summary for card: "${cardName}" (throttling rate-limit)...`);
       await sleep(4500);
       summary = await generateSummaryWithGemini(cardName, cardDesc, cardAttachments);
-      
+
       // Only cache successful summaries
       if (!summary.startsWith('[AI Summary Generation Failed]')) {
         summaryCache[cardId] = summary;
@@ -506,7 +506,7 @@ function buildMarkdown(boardName, startDate, endDate, cardsData) {
       .replace(/\|/g, '\\|')
       .replace(/\n/g, '<br>');
 
-    const detailsSummary = `<details><summary>View Summary</summary><br>${escapedSummary}</details>`;
+    const detailsSummary = `<details><summary>View Summary</summary><br><div style="max-height: 120px; overflow-y: auto;">${escapedSummary}</div></details>`;
 
     markdown += `| ${escapedName} | ${card.assignees} | ${formattedCompletion} | ${detailsSummary} |\n`;
   }

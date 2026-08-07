@@ -191,16 +191,23 @@ app.post('/api/card/summary', async (req, res) => {
       return res.json({ summary: cached });
     }
 
-    // Fetch card attachments from Trello
-    const attachmentsUrl = `https://api.trello.com/1/cards/${cardId}/attachments?key=${apiKey}&token=${token}`;
-    const attachmentsRes = await fetchWithRetry(attachmentsUrl);
+    // Fetch card details (including attachments and comments) from Trello
+    const cardUrl = `https://api.trello.com/1/cards/${cardId}?key=${apiKey}&token=${token}&fields=desc&attachments=true&actions=commentCard`;
+    const cardRes = await fetchWithRetry(cardUrl);
     let attachments = [];
-    if (attachmentsRes.ok) {
-      attachments = await attachmentsRes.json();
+    let comments = [];
+    let cardDesc = desc || '';
+    if (cardRes.ok) {
+      const cardData = await cardRes.json();
+      attachments = cardData.attachments || [];
+      cardDesc = cardData.desc || cardDesc;
+      comments = (cardData.actions || [])
+        .filter(a => a.type === 'commentCard')
+        .map(a => `${a.memberCreator?.fullName || 'Unknown'}: ${a.data?.text || ''}`);
     }
 
-    // Generate summary using Gemini (4-5 lines max prompt-enforced)
-    const summary = await generateSummaryWithGemini(name || 'Card', desc || '', attachments);
+    // Generate summary using Gemini
+    const summary = await generateSummaryWithGemini(name || 'Card', cardDesc, attachments, comments);
 
     // Save to cache ONLY if successful
     if (!summary.startsWith('[AI Summary Generation Failed]')) {

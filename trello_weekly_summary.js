@@ -257,7 +257,7 @@ function truncateDescription(desc) {
 /**
  * Generate a 5-6 line concise summary of what was completed, using Gemini API
  */
-async function generateSummaryWithGemini(cardName, cardDesc, attachments) {
+async function generateSummaryWithGemini(cardName, cardDesc, attachments, comments = []) {
   const geminiApiKey = process.env.GEMINI_API_KEY;
   if (!geminiApiKey) {
     const preview = truncateDescription(cardDesc);
@@ -269,7 +269,7 @@ async function generateSummaryWithGemini(cardName, cardDesc, attachments) {
 
   parts.push({
     text: `You are an expert project assistant.
-Analyze the following Trello card details and its attachments to generate a concise, 5-6 line summary of exactly what was completed in the task.
+Analyze the following Trello card details, comments, and its attachments to generate a concise, 5-6 line summary of exactly what was completed in the task.
 
 Card Name: ${cardName}
 Card Description: ${cardDesc || 'No description provided.'}`
@@ -310,8 +310,12 @@ Card Description: ${cardDesc || 'No description provided.'}`
     parts[0].text += `\n\nExternal Links:\n${externalLinks.join('\n')}`;
   }
 
+  if (comments && comments.length > 0) {
+    parts[0].text += `\n\nCard Comments:\n${comments.join('\n')}`;
+  }
+
   parts[0].text += `\n\nInstructions:
-1. Focus strictly on "what was completed" in this task based on the card details and the contents of the attachments.
+1. Focus strictly on "what was completed" in this task based on the card details, comments, and the contents of the attachments.
 2. Be highly insightful, extremely concise, and direct, avoiding any fluff or generic descriptions.
 3. The summary must be short and MUST NOT exceed 2-3 lines at max (do not exceed this limit).
 4. Do not include any greeting, introduction, or markdown header. Start directly with the summary.`;
@@ -365,14 +369,21 @@ async function resolveAssignees(boardId, doneActions, generateAI = true) {
   const members = await membersRes.json();
   const memberMap = new Map(members.map(m => [m.id, m.fullName]));
 
-  // 2. Fetch all board cards (state=all) to map card ID -> idMembers, desc, and attachments
-  const cardsUrl = `https://api.trello.com/1/boards/${boardId}/cards?state=all&key=${apiKey}&token=${token}&fields=idMembers,desc&attachments=true`;
+  // 2. Fetch all board cards (state=all) to map card ID -> idMembers, desc, attachments, and comments (via actions)
+  const cardsUrl = `https://api.trello.com/1/boards/${boardId}/cards?state=all&key=${apiKey}&token=${token}&fields=idMembers,desc&attachments=true&actions=commentCard`;
   const cardsRes = await fetchWithRetry(cardsUrl);
   if (!cardsRes.ok) {
     throw new Error(`Failed to fetch board cards: ${cardsRes.statusText} (${cardsRes.status})`);
   }
   const cards = await cardsRes.json();
-  const cardMap = new Map(cards.map(c => [c.id, { idMembers: c.idMembers, desc: c.desc, attachments: c.attachments || [] }]));
+  const cardMap = new Map(cards.map(c => [c.id, { 
+    idMembers: c.idMembers, 
+    desc: c.desc, 
+    attachments: c.attachments || [],
+    comments: (c.actions || [])
+      .filter(a => a.type === 'commentCard')
+      .map(a => `${a.memberCreator?.fullName || 'Unknown'}: ${a.data?.text || ''}`)
+  }]));
 
   const resolvedCards = [];
   loadCache();
@@ -386,21 +397,26 @@ async function resolveAssignees(boardId, doneActions, generateAI = true) {
     let idMembers;
     let cardDesc = '';
     let cardAttachments = [];
+    let cardComments = [];
 
     if (cardData !== undefined) {
       idMembers = cardData.idMembers;
       cardDesc = cardData.desc;
       cardAttachments = cardData.attachments;
+      cardComments = cardData.comments || [];
     } else {
       // Fallback: If the card is not found in the bulk fetch (e.g. deleted), fetch individually
       try {
-        const cardUrl = `https://api.trello.com/1/cards/${cardId}?key=${apiKey}&token=${token}&fields=idMembers,desc&attachments=true`;
+        const cardUrl = `https://api.trello.com/1/cards/${cardId}?key=${apiKey}&token=${token}&fields=idMembers,desc&attachments=true&actions=commentCard`;
         const cardRes = await fetchWithRetry(cardUrl);
         if (cardRes.ok) {
           const fetchedCard = await cardRes.json();
           idMembers = fetchedCard.idMembers;
           cardDesc = fetchedCard.desc;
           cardAttachments = fetchedCard.attachments || [];
+          cardComments = (fetchedCard.actions || [])
+            .filter(a => a.type === 'commentCard')
+            .map(a => `${a.memberCreator?.fullName || 'Unknown'}: ${a.data?.text || ''}`);
         } else {
           idMembers = [];
         }
@@ -447,7 +463,7 @@ async function resolveAssignees(boardId, doneActions, generateAI = true) {
       // Throttle: wait 4.5 seconds (4500ms) before calling Gemini to respect the 15 RPM free rate limit
       console.log(`Generating AI summary for card: "${cardName}" (throttling rate-limit)...`);
       await sleep(4500);
-      summary = await generateSummaryWithGemini(cardName, cardDesc, cardAttachments);
+      summary = await generateSummaryWithGemini(cardName, cardDesc, cardAttachments, cardComments);
 
       // Only cache successful summaries
       if (!summary.startsWith('[AI Summary Generation Failed]')) {
